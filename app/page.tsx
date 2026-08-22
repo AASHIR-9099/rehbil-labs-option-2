@@ -1,204 +1,118 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+
+type Category = 'Graphics cards' | 'Processors' | 'Motherboards' | 'Memory' | 'Storage' | 'Cooling' | 'Power supplies' | 'Cases';
+type Visual = 'fan' | 'gpu' | 'cpu' | 'ram' | 'motherboard' | 'storage' | 'psu' | 'case';
+type BuilderSlot = 'cpu' | 'gpu' | 'motherboard' | 'ram' | 'storage' | 'psu' | 'cooling' | 'case';
+type Product = {
+  id: number; category: Category; brand: string; model: string; name: string; price: number; oldPrice?: number;
+  stock: 'In stock' | 'Low stock' | 'Out of stock'; tag: string; visual: Visual; warranty: string; keywords: string[];
+  socket?: string; memoryType?: string; capacity?: string; speed?: string; vram?: string; wattage?: number; tdp?: number;
+  formFactor?: string; supportedFormFactors?: string[]; interface?: string;
+};
 
 const categories = [
-  { name: 'Graphics cards', short: 'GPU', note: 'From 1080p to 4K' },
-  { name: 'Processors', short: 'CPU', note: 'Intel & AMD' },
-  { name: 'Motherboards', short: 'MB', note: 'AM5 · LGA 1851' },
-  { name: 'Memory', short: 'RAM', note: 'DDR4 & DDR5' },
-  { name: 'Storage', short: 'SSD', note: 'NVMe & SATA' },
-  { name: 'Cooling', short: 'AIO', note: 'Air · Liquid · Fans' },
+  { name: 'Graphics cards' as Category, short: 'GPU', note: 'From 1080p to 4K' },
+  { name: 'Processors' as Category, short: 'CPU', note: 'Intel & AMD' },
+  { name: 'Motherboards' as Category, short: 'MB', note: 'AM5 · LGA 1700' },
+  { name: 'Memory' as Category, short: 'RAM', note: 'DDR4 & DDR5' },
+  { name: 'Storage' as Category, short: 'SSD', note: 'NVMe & SATA' },
+  { name: 'Cooling' as Category, short: 'AIO', note: 'Air · Liquid · Fans' },
 ];
 
-const products = [
-  { id: 1, category: 'Cooling', brand: 'ASIAHORSE', name: 'Nyota 360 ARGB Fan Kit', price: 18900, oldPrice: 21500, stock: 'In stock', tag: 'Official stock', visual: 'fan' },
-  { id: 2, category: 'Graphics cards', brand: 'ZOTAC GAMING', name: 'GeForce RTX 4070 SUPER Twin Edge', price: 189500, stock: 'Low stock', tag: '1440p pick', visual: 'gpu' },
-  { id: 3, category: 'Processors', brand: 'AMD', name: 'Ryzen 7 7700X Processor', price: 62900, oldPrice: 68500, stock: 'In stock', tag: 'AM5', visual: 'cpu' },
-  { id: 4, category: 'Memory', brand: 'G.SKILL', name: 'Trident Z5 RGB 32GB DDR5-6000', price: 22900, stock: 'In stock', tag: '6000 MT/s', visual: 'ram' },
+const products: Product[] = [
+  { id: 1, category: 'Cooling', brand: 'ASIAHORSE', model: 'Nyota 360', name: 'Nyota 360 ARGB Fan Kit', price: 18900, oldPrice: 21500, stock: 'In stock', tag: 'Official stock', visual: 'fan', warranty: '1 year', keywords: ['aio', 'fan', 'argb', 'case cooling'], wattage: 12 },
+  { id: 2, category: 'Graphics cards', brand: 'ZOTAC GAMING', model: 'RTX 4070 SUPER Twin Edge', name: 'GeForce RTX 4070 SUPER Twin Edge', price: 189500, oldPrice: 202000, stock: 'Low stock', tag: '1440p pick', visual: 'gpu', warranty: '2 years', keywords: ['gpu', 'nvidia', 'rtx', '4070', '1440p', 'pcie 4.0'], vram: '12GB GDDR6X', wattage: 220 },
+  { id: 3, category: 'Processors', brand: 'AMD', model: 'Ryzen 7 7700X', name: 'Ryzen 7 7700X Processor', price: 62900, oldPrice: 68500, stock: 'In stock', tag: 'AM5', visual: 'cpu', warranty: '3 years', keywords: ['cpu', 'ryzen', '8 core', '16 thread', 'zen 4'], socket: 'AM5', memoryType: 'DDR5', speed: 'Up to 5.4GHz', tdp: 105 },
+  { id: 4, category: 'Memory', brand: 'G.SKILL', model: 'Trident Z5 RGB', name: 'Trident Z5 RGB 32GB DDR5-6000', price: 22900, stock: 'In stock', tag: '6000 MT/s', visual: 'ram', warranty: 'Limited lifetime', keywords: ['ram', 'memory', 'ddr5', 'rgb', '6000'], memoryType: 'DDR5', capacity: '32GB (2×16GB)', speed: '6000 MT/s' },
+  { id: 5, category: 'Motherboards', brand: 'ASUS', model: 'TUF Gaming B650-PLUS WiFi', name: 'TUF Gaming B650-PLUS WiFi', price: 59900, oldPrice: 63500, stock: 'In stock', tag: 'AM5 · DDR5', visual: 'motherboard', warranty: '3 years', keywords: ['motherboard', 'mainboard', 'b650', 'wifi', 'atx', 'asus'], socket: 'AM5', memoryType: 'DDR5', formFactor: 'ATX', interface: 'PCIe 4.0' },
+  { id: 6, category: 'Storage', brand: 'SAMSUNG', model: '990 EVO', name: '990 EVO 1TB NVMe SSD', price: 26900, oldPrice: 29900, stock: 'In stock', tag: 'NVMe Gen4', visual: 'storage', warranty: '5 years', keywords: ['ssd', 'storage', 'nvme', 'm.2', 'gen4', 'samsung'], capacity: '1TB', speed: 'Up to 5,000 MB/s', interface: 'PCIe 4.0 ×4' },
+  { id: 7, category: 'Power supplies', brand: 'CORSAIR', model: 'RM750e', name: 'RM750e 750W 80+ Gold PSU', price: 33900, stock: 'In stock', tag: 'ATX 3.0', visual: 'psu', warranty: '7 years', keywords: ['psu', 'power supply', '750w', 'gold', 'modular', 'atx 3.0'], wattage: 750 },
+  { id: 8, category: 'Cases', brand: 'LIAN LI', model: 'LANCOOL 216', name: 'LANCOOL 216 Airflow Case', price: 31900, stock: 'Low stock', tag: 'Airflow', visual: 'case', warranty: '1 year', keywords: ['case', 'chassis', 'atx', 'airflow', 'lian li'], supportedFormFactors: ['ATX', 'Micro-ATX', 'Mini-ITX'] },
+  { id: 9, category: 'Graphics cards', brand: 'ASUS', model: 'Dual RX 7800 XT OC', name: 'Dual Radeon RX 7800 XT OC', price: 174900, stock: 'In stock', tag: '16GB VRAM', visual: 'gpu', warranty: '3 years', keywords: ['gpu', 'amd', 'radeon', 'rx', '7800 xt', '1440p', 'asus'], vram: '16GB GDDR6', wattage: 263 },
+  { id: 10, category: 'Processors', brand: 'INTEL', model: 'Core i5-14600K', name: 'Core i5-14600K Processor', price: 74900, stock: 'In stock', tag: '14th Gen', visual: 'cpu', warranty: '3 years', keywords: ['cpu', 'intel', 'i5', '14600k', '14 core', 'lga1700'], socket: 'LGA1700', memoryType: 'DDR5', speed: 'Up to 5.3GHz', tdp: 181 },
+  { id: 11, category: 'Motherboards', brand: 'MSI', model: 'PRO B760M-A WiFi', name: 'PRO B760M-A WiFi DDR5', price: 49900, stock: 'In stock', tag: 'LGA1700', visual: 'motherboard', warranty: '3 years', keywords: ['motherboard', 'b760', 'wifi', 'micro atx', 'msi', 'ddr5'], socket: 'LGA1700', memoryType: 'DDR5', formFactor: 'Micro-ATX', interface: 'PCIe 4.0' },
+  { id: 12, category: 'Memory', brand: 'CORSAIR', model: 'Vengeance LPX', name: 'Vengeance LPX 32GB DDR4-3600', price: 16900, stock: 'In stock', tag: 'DDR4 value', visual: 'ram', warranty: 'Limited lifetime', keywords: ['ram', 'memory', 'ddr4', '3600', 'corsair'], memoryType: 'DDR4', capacity: '32GB (2×16GB)', speed: '3600 MT/s' },
+  { id: 13, category: 'Storage', brand: 'LEXAR', model: 'NM790', name: 'NM790 2TB NVMe SSD', price: 35900, stock: 'Low stock', tag: '2TB Gen4', visual: 'storage', warranty: '5 years', keywords: ['ssd', 'storage', 'nvme', 'm.2', '2tb', 'lexar'], capacity: '2TB', speed: 'Up to 7,400 MB/s', interface: 'PCIe 4.0 ×4' },
+  { id: 14, category: 'Power supplies', brand: 'DEEPCOOL', model: 'PX850G', name: 'PX850G 850W 80+ Gold PSU', price: 39900, stock: 'In stock', tag: '850W Gold', visual: 'psu', warranty: '10 years', keywords: ['psu', 'power supply', '850w', 'gold', 'modular', 'atx 3.0'], wattage: 850 },
+  { id: 15, category: 'Cooling', brand: 'DEEPCOOL', model: 'LT720', name: 'LT720 360mm Liquid Cooler', price: 32900, stock: 'In stock', tag: '360mm AIO', visual: 'fan', warranty: '5 years', keywords: ['aio', 'cooling', 'liquid cooler', '360mm', 'am5', 'lga1700'], wattage: 18 },
+  { id: 16, category: 'Cases', brand: 'ASUS', model: 'Prime AP201', name: 'Prime AP201 Micro-ATX Case', price: 23900, stock: 'In stock', tag: 'Compact mesh', visual: 'case', warranty: '1 year', keywords: ['case', 'chassis', 'micro atx', 'mesh', 'asus'], supportedFormFactors: ['Micro-ATX', 'Mini-ITX'] },
+  { id: 17, category: 'Power supplies', brand: 'THERMALTAKE', model: 'Smart BX1 550W', name: 'Smart BX1 550W 80+ Bronze PSU', price: 15900, stock: 'In stock', tag: 'Entry 550W', visual: 'psu', warranty: '5 years', keywords: ['psu', 'power supply', '550w', 'bronze', 'entry'], wattage: 550 },
 ];
+
+const builderSlots: { key: BuilderSlot; label: string; category: Category; required: boolean }[] = [
+  { key: 'cpu', label: 'Processor', category: 'Processors', required: true }, { key: 'gpu', label: 'Graphics card', category: 'Graphics cards', required: true },
+  { key: 'motherboard', label: 'Motherboard', category: 'Motherboards', required: true }, { key: 'ram', label: 'RAM', category: 'Memory', required: true },
+  { key: 'storage', label: 'Storage', category: 'Storage', required: true }, { key: 'psu', label: 'Power supply', category: 'Power supplies', required: true },
+  { key: 'cooling', label: 'Cooling', category: 'Cooling', required: false }, { key: 'case', label: 'Case', category: 'Cases', required: true },
+];
+
+const buildPresets = [
+  { id: '1080p', name: '1080p Gaming', target: 'High-refresh competitive play', selections: { cpu: 3, gpu: 9, motherboard: 5, ram: 4, storage: 6, psu: 7, cooling: 1, case: 8 } },
+  { id: '1440p', name: '1440p Darkroom', target: 'Ultra settings with ray tracing', selections: { cpu: 3, gpu: 2, motherboard: 5, ram: 4, storage: 13, psu: 7, cooling: 15, case: 8 } },
+  { id: '4k', name: '4K Showcase', target: 'Cinematic detail and creator work', selections: { cpu: 10, gpu: 2, motherboard: 11, ram: 4, storage: 13, psu: 14, cooling: 15, case: 8 } },
+  { id: 'workstation', name: 'Creator Workstation', target: 'Editing, rendering and multitasking', selections: { cpu: 10, gpu: 9, motherboard: 11, ram: 4, storage: 13, psu: 14, cooling: 15, case: 16 } },
+] satisfies { id: string; name: string; target: string; selections: Partial<Record<BuilderSlot, number>> }[];
 
 const formatPKR = (value: number) => `Rs ${value.toLocaleString('en-PK')}`;
+const productById = (id?: number) => products.find((product) => product.id === id);
 
 export default function Home() {
-  const [query, setQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState('All');
-  const [compare, setCompare] = useState<number[]>([]);
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [cartCount, setCartCount] = useState(0);
+  const [query, setQuery] = useState(''); const [activeCategory, setActiveCategory] = useState<'All' | Category>('All');
+  const [compare, setCompare] = useState<number[]>([]); const [cart, setCart] = useState<Record<number, number>>({}); const [builder, setBuilder] = useState<Partial<Record<BuilderSlot, number>>>({});
+  const [productOpen, setProductOpen] = useState<number | null>(null); const [compareOpen, setCompareOpen] = useState(false); const [cartOpen, setCartOpen] = useState(false); const [builderPicker, setBuilderPicker] = useState<BuilderSlot | null>(null);
+  const [supportOpen, setSupportOpen] = useState(false); const [supportSubmitted, setSupportSubmitted] = useState(false); const [supportError, setSupportError] = useState(''); const [supportType, setSupportType] = useState('Build advice');
+  const [dealsOpen, setDealsOpen] = useState(false); const [buildsOpen, setBuildsOpen] = useState(false); const [selectedPreset, setSelectedPreset] = useState('1440p'); const [accountOpen, setAccountOpen] = useState(false); const [mobileOpen, setMobileOpen] = useState(false);
+  const [toast, setToast] = useState(''); const [hydrated, setHydrated] = useState(false); const searchRef = useRef<HTMLInputElement>(null);
 
-  const filteredProducts = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return products.filter((product) => {
-      const categoryMatch = activeCategory === 'All' || product.category === activeCategory;
-      const queryMatch = !normalized || `${product.brand} ${product.name} ${product.category}`.toLowerCase().includes(normalized);
-      return categoryMatch && queryMatch;
-    });
-  }, [activeCategory, query]);
+  useEffect(() => { try { const saved = JSON.parse(localStorage.getItem('rehbil-option2-state-v1') || '{}'); if (saved.cart && typeof saved.cart === 'object') setCart(saved.cart); if (Array.isArray(saved.compare)) setCompare(saved.compare.filter((id: number) => productById(id)).slice(0, 3)); if (saved.builder && typeof saved.builder === 'object') setBuilder(saved.builder); } catch { /* Reset invalid local prototype state. */ } setHydrated(true); }, []);
+  useEffect(() => { if (hydrated) localStorage.setItem('rehbil-option2-state-v1', JSON.stringify({ cart, compare, builder })); }, [builder, cart, compare, hydrated]);
+  useEffect(() => { const onKey = (event: KeyboardEvent) => { const target = event.target as HTMLElement; if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) { event.preventDefault(); searchRef.current?.focus(); } if (event.key === 'Escape') { setProductOpen(null); setCompareOpen(false); setCartOpen(false); setBuilderPicker(null); setSupportOpen(false); setDealsOpen(false); setBuildsOpen(false); setAccountOpen(false); setMobileOpen(false); } }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, []);
+  useEffect(() => { const anyOpen = productOpen !== null || compareOpen || cartOpen || builderPicker !== null || supportOpen || dealsOpen || buildsOpen || accountOpen || mobileOpen; document.body.style.overflow = anyOpen ? 'hidden' : ''; return () => { document.body.style.overflow = ''; }; }, [accountOpen, builderPicker, buildsOpen, cartOpen, compareOpen, dealsOpen, mobileOpen, productOpen, supportOpen]);
+  useEffect(() => { if (!toast) return; const timeout = window.setTimeout(() => setToast(''), 2600); return () => window.clearTimeout(timeout); }, [toast]);
 
-  const toggleCompare = (id: number) => {
-    setCompare((current) => current.includes(id) ? current.filter((item) => item !== id) : current.length < 3 ? [...current, id] : current);
-  };
+  const filteredProducts = useMemo(() => { const normalized = query.trim().toLowerCase(); return products.filter((product) => { const categoryMatch = activeCategory === 'All' || product.category === activeCategory; const searchable = [product.brand, product.model, product.name, product.category, ...product.keywords, product.socket, product.memoryType, product.capacity, product.speed, product.vram, product.formFactor, product.interface].filter(Boolean).join(' ').toLowerCase(); return categoryMatch && (!normalized || searchable.includes(normalized)); }); }, [activeCategory, query]);
+  const cartProducts = useMemo(() => products.filter((product) => cart[product.id] > 0), [cart]); const cartCount = Object.values(cart).reduce((sum, quantity) => sum + quantity, 0); const cartSubtotal = cartProducts.reduce((sum, product) => sum + product.price * cart[product.id], 0);
+  const selectedProducts = builderSlots.map((slot) => productById(builder[slot.key])).filter(Boolean) as Product[]; const buildTotal = selectedProducts.reduce((sum, product) => sum + product.price, 0); const buildProgress = Object.values(builder).filter(Boolean).length; const estimatedWattage = 200 + (productById(builder.cpu)?.tdp || 0) + (productById(builder.gpu)?.wattage || 0);
+  const compatibilityIssues = useMemo(() => { const issues: string[] = []; const cpu = productById(builder.cpu); const motherboard = productById(builder.motherboard); const ram = productById(builder.ram); const psu = productById(builder.psu); const selectedCase = productById(builder.case); if (cpu && motherboard && cpu.socket !== motherboard.socket) issues.push(`${cpu.socket} processor does not match the ${motherboard.socket} motherboard socket.`); if (motherboard && ram && motherboard.memoryType !== ram.memoryType) issues.push(`${ram.memoryType} memory is not supported by this ${motherboard.memoryType} motherboard.`); if (psu?.wattage && psu.wattage < estimatedWattage) issues.push(`${psu.wattage}W PSU is below the mock ${estimatedWattage}W system recommendation.`); if (motherboard?.formFactor && selectedCase?.supportedFormFactors && !selectedCase.supportedFormFactors.includes(motherboard.formFactor)) issues.push(`${selectedCase.model} does not support ${motherboard.formFactor} motherboards.`); return issues; }, [builder, estimatedWattage]);
 
-  return (
-    <main>
-      <div className="announcement">
-        <span>Free nationwide delivery on eligible orders</span>
-        <span className="announcement-center">Official AsiaHorse distributor in Pakistan</span>
-        <a href="#support">Get build advice</a>
-      </div>
+  const notify = (message: string) => setToast(message); const scrollTo = (id: string) => { setMobileOpen(false); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const browseCategory = (category: 'All' | Category) => { setActiveCategory(category); setQuery(''); window.setTimeout(() => scrollTo('catalog'), 0); };
+  const addToCart = (id: number, amount = 1) => { const product = productById(id); if (!product || product.stock === 'Out of stock') { notify('This prototype item is currently unavailable.'); return; } setCart((current) => ({ ...current, [id]: (current[id] || 0) + amount })); notify(`${product.name} added to bag.`); };
+  const changeQuantity = (id: number, amount: number) => setCart((current) => { const next = Math.max(0, (current[id] || 0) + amount); const updated = { ...current }; if (next === 0) delete updated[id]; else updated[id] = next; return updated; });
+  const toggleCompare = (id: number) => setCompare((current) => { if (current.includes(id)) return current.filter((item) => item !== id); if (current.length >= 3) { notify('Comparison is limited to 3 products.'); return current; } notify(`${productById(id)?.name} added to comparison.`); return [...current, id]; });
+  const openSupport = (type = 'Build advice') => { setSupportType(type); setSupportSubmitted(false); setSupportError(''); setSupportOpen(true); setMobileOpen(false); };
+  const startGuidedBuild = () => { const firstMissing = builderSlots.find((slot) => !builder[slot.key]); setBuilderPicker(firstMissing?.key || 'cpu'); scrollTo('builder'); };
+  const loadBuild = (selections: Partial<Record<BuilderSlot, number>>, name: string) => { setBuilder(selections); setBuildsOpen(false); notify(`${name} loaded into PC Builder.`); window.setTimeout(() => scrollTo('builder'), 0); };
+  const submitSupport = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const data = new FormData(event.currentTarget); if (!String(data.get('name') || '').trim() || !String(data.get('message') || '').trim()) { setSupportError('Please add your name and a short message.'); return; } setSupportError(''); setSupportSubmitted(true); };
 
-      <header className="site-header">
-        <a className="brand" href="#top" aria-label="REHBIL LABS home">
-          <img src="/rehbil-mark.jpg" alt="" />
-          <span>REHBIL <b>LABS</b></span>
-        </a>
-        <nav aria-label="Primary navigation">
-          <a href="#shop">Shop</a>
-          <a href="#builder">PC builder</a>
-          <a href="#deals">Deals</a>
-          <a href="#builds">Builds</a>
-          <a href="#support">Support</a>
-        </nav>
-        <div className="header-actions">
-          <button className="icon-button" aria-label="Account">●</button>
-          <button className="cart-button" aria-label={`Shopping cart with ${cartCount} items`}><span>Bag</span><b>{cartCount}</b></button>
-        </div>
-      </header>
+  const comparisonFields = [['Category', (p: Product) => p.category], ['Brand', (p: Product) => p.brand], ['Model', (p: Product) => p.model], ['Price', (p: Product) => formatPKR(p.price)], ['Socket / platform', (p: Product) => p.socket], ['Memory generation', (p: Product) => p.memoryType], ['Capacity', (p: Product) => p.capacity], ['Speed', (p: Product) => p.speed], ['VRAM', (p: Product) => p.vram], ['Wattage', (p: Product) => p.wattage ? `${p.wattage}W` : undefined], ['Form factor', (p: Product) => p.formFactor], ['Warranty', (p: Product) => p.warranty], ['Stock', (p: Product) => p.stock]] as const;
+  const comparedProducts = products.filter((product) => compare.includes(product.id)); const visibleComparisonFields = comparisonFields.filter(([label, getValue]) => ['Category', 'Brand', 'Model', 'Price', 'Warranty', 'Stock'].includes(label) || comparedProducts.some((product) => getValue(product))); const activeProduct = productById(productOpen || undefined);
+  const activeBuild = buildPresets.find((preset) => preset.id === selectedPreset) || buildPresets[1]; const activeBuildProducts = builderSlots.map((slot) => productById(activeBuild.selections[slot.key])).filter(Boolean) as Product[]; const pickerSlot = builderSlots.find((slot) => slot.key === builderPicker);
 
-      <section className="search-shell" aria-label="Product search">
-        <div className="search-box">
-          <span className="search-glyph" aria-hidden="true" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search GPUs, processors, memory, storage…" aria-label="Search products" />
-          <kbd>/</kbd>
-        </div>
-        <a className="compatibility-link" href="#builder"><span>✓</span> Check compatibility</a>
-      </section>
-
-      <section className="hero" id="top">
-        <div className="hero-copy">
-          <p className="eyebrow"><span /> Pakistan’s enthusiast PC store</p>
-          <h1>Built to perform.<br /><em>Made to be yours.</em></h1>
-          <p className="hero-intro">Components, custom builds and straight answers—selected for performance, backed by real after-sale support.</p>
-          <div className="hero-actions">
-            <a className="button button-primary" href="#shop">Shop components <span>→</span></a>
-            <a className="button button-secondary" href="#builder">Build your PC</a>
-          </div>
-          <div className="hero-trust">
-            <div><b>24h</b><span>Dispatch target</span></div>
-            <div><b>100%</b><span>Genuine products</span></div>
-            <div><b>PK</b><span>Nationwide support</span></div>
-          </div>
-        </div>
-
-        <div className="hero-visual" id="builds" aria-label="REHBIL LABS gaming setup">
-          <img src="/rehbil-setup.png" alt="A monochrome gaming desk setup featured by REHBIL LABS" />
-          <div className="hero-violet-wash" />
-          <div className="hero-product-card">
-            <span className="pulse" />
-            <div><small>BUILD PROFILE 01</small><b>Darkroom / 1440p</b></div>
-            <span className="arrow">↗</span>
-          </div>
-          <div className="hero-spec"><span>THERMALS</span><b>Optimised airflow</b></div>
-        </div>
-      </section>
-
-      <section className="category-section" id="shop">
-        <div className="section-heading">
-          <div><p className="eyebrow"><span /> Browse the lab</p><h2>Find your next upgrade</h2></div>
-          <button className="text-link" onClick={() => setActiveCategory('All')}>View all components <span>→</span></button>
-        </div>
-        <div className="category-grid">
-          {categories.map((category) => (
-            <button key={category.name} className={`category-card ${activeCategory === category.name ? 'active' : ''}`} onClick={() => setActiveCategory(activeCategory === category.name ? 'All' : category.name)}>
-              <span className="category-code">{category.short}</span>
-              <span><b>{category.name}</b><small>{category.note}</small></span>
-              <i>↗</i>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="products-section" id="deals">
-        <div className="section-heading product-heading">
-          <div><p className="eyebrow"><span /> Bench-tested selection</p><h2>{query ? `Results for “${query}”` : activeCategory === 'All' ? 'Featured components' : activeCategory}</h2></div>
-          <div className="filter-pills" aria-label="Product filter">
-            {['All', 'Cooling', 'Graphics cards', 'Processors'].map((item) => <button key={item} className={activeCategory === item ? 'active' : ''} onClick={() => setActiveCategory(item)}>{item === 'Graphics cards' ? 'GPUs' : item}</button>)}
-          </div>
-        </div>
-        {filteredProducts.length ? (
-          <div className="product-grid">
-            {filteredProducts.map((product) => (
-              <article className="product-card" key={product.id}>
-                <div className={`product-visual ${product.visual}`}>
-                  <span className="product-tag">{product.tag}</span>
-                  <div className="hardware-shape" aria-hidden="true"><i /><i /><i /></div>
-                  <button className={`compare-button ${compare.includes(product.id) ? 'selected' : ''}`} onClick={() => toggleCompare(product.id)} aria-pressed={compare.includes(product.id)}>{compare.includes(product.id) ? '✓ Added' : '+ Compare'}</button>
-                </div>
-                <div className="product-info">
-                  <p>{product.brand}</p>
-                  <h3>{product.name}</h3>
-                  <div className="product-meta"><span className={product.stock === 'Low stock' ? 'low-stock' : ''}><i />{product.stock}</span><small>Warranty included</small></div>
-                  <div className="product-price"><div><b>{formatPKR(product.price)}</b>{product.oldPrice && <del>{formatPKR(product.oldPrice)}</del>}</div><button onClick={() => setCartCount((count) => count + 1)} aria-label={`Add ${product.name} to cart`}>+</button></div>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : <div className="empty-state"><b>No matching components yet.</b><span>Try a broader search or ask our team to source it.</span><button onClick={() => { setQuery(''); setActiveCategory('All'); }}>Clear filters</button></div>}
-      </section>
-
-      <section className="builder-section" id="builder">
-        <div className="builder-copy">
-          <p className="eyebrow"><span /> Guided PC builder</p>
-          <h2>Your parts.<br />One compatible system.</h2>
-          <p>Start with your target resolution and budget. We’ll guide each choice, flag compatibility issues, and keep your total visible.</p>
-          <a className="button button-primary" href="#support">Start a guided build <span>→</span></a>
-        </div>
-        <div className="builder-board">
-          <div className="builder-top"><div><small>BUILD STATUS</small><b><span>✓</span> Compatible so far</b></div><strong>Rs 252,000</strong></div>
-          {[
-            ['01', 'Processor', 'AMD Ryzen 7 7700X', 'Rs 62,900'],
-            ['02', 'Graphics card', 'Choose your GPU', 'Required'],
-            ['03', 'Motherboard', 'B650 · AM5 filtered', '12 matches'],
-          ].map((row, index) => <div className={`builder-row ${index === 1 ? 'builder-row-focus' : ''}`} key={row[0]}><span>{row[0]}</span><div><small>{row[1]}</small><b>{row[2]}</b></div><em>{row[3]}</em><button aria-label={`Choose ${row[1]}`}>{index === 0 ? 'Edit' : '+'}</button></div>)}
-          <div className="builder-progress"><span style={{ width: '34%' }} /></div>
-          <p>3 of 9 component decisions completed</p>
-        </div>
-      </section>
-
-      <section className="promise-section" id="support">
-        <div><span>01</span><h3>Verified stock</h3><p>Clear availability and direct confirmation before dispatch.</p></div>
-        <div><span>02</span><h3>Real compatibility help</h3><p>Human advice when socket names and spec sheets get messy.</p></div>
-        <div><span>03</span><h3>After-sale ownership</h3><p>Your build remains our responsibility after it leaves the lab.</p></div>
-        <a href="https://rehbillabs.com/contact-us/" target="_blank" rel="noreferrer"><small>NEED A QUICK ANSWER?</small><b>Talk to the lab <span>↗</span></b></a>
-      </section>
-
-      <footer>
-        <a className="brand footer-brand" href="#top"><img src="/rehbil-mark.jpg" alt="" /><span>REHBIL <b>LABS</b></span></a>
-        <p>Performance hardware. Honest guidance.<br />Delivered across Pakistan.</p>
-        <div><a href="https://www.youtube.com/@REHBIL._LABs" target="_blank" rel="noreferrer">YouTube</a><a href="https://www.tiktok.com/@rehbil_labs" target="_blank" rel="noreferrer">TikTok</a><a href="#support">Support</a></div>
-        <small>© 2026 REHBIL LABS<br />Prototype catalog · live inventory pending</small>
-      </footer>
-
-      {compare.length > 0 && <div className="compare-dock" role="status"><div><b>{compare.length}/3 selected</b><span>{compare.length < 2 ? 'Select one more product to compare' : 'Ready to compare specifications'}</span></div><button onClick={() => setCompareOpen(true)} disabled={compare.length < 2}>Compare now</button><button className="dock-close" onClick={() => setCompare([])} aria-label="Clear comparison">×</button></div>}
-
-      {compareOpen && (
-        <div className="compare-modal" role="dialog" aria-modal="true" aria-label="Product comparison">
-          <button className="modal-backdrop" onClick={() => setCompareOpen(false)} aria-label="Close product comparison" />
-          <div className="compare-panel">
-            <div className="compare-panel-head"><div><p className="eyebrow"><span /> Side-by-side</p><h2>Component comparison</h2></div><button onClick={() => setCompareOpen(false)} aria-label="Close">×</button></div>
-            <div className="compare-columns">
-              {products.filter((product) => compare.includes(product.id)).map((product) => (
-                <article key={product.id}>
-                  <small>{product.brand}</small><h3>{product.name}</h3><strong>{formatPKR(product.price)}</strong>
-                  <dl><div><dt>Category</dt><dd>{product.category}</dd></div><div><dt>Availability</dt><dd>{product.stock}</dd></div><div><dt>Coverage</dt><dd>Warranty included</dd></div><div><dt>Build fit</dt><dd>Compatibility check available</dd></div></dl>
-                  <button onClick={() => setCartCount((count) => count + 1)}>Add to bag</button>
-                </article>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-    </main>
-  );
+  return <main>
+    <div className="announcement"><span>Free nationwide delivery on eligible orders</span><span className="announcement-center">Official AsiaHorse distributor in Pakistan</span><button onClick={() => openSupport('Build advice')}>Get build advice</button></div>
+    <header className="site-header"><button className="brand brand-button" onClick={() => scrollTo('top')} aria-label="REHBIL LABS home"><img src="/rehbil-mark.jpg" alt="" /><span>REHBIL <b>LABS</b></span></button><nav aria-label="Primary navigation"><button onClick={() => scrollTo('shop')}>Shop</button><button onClick={() => scrollTo('builder')}>PC builder</button><button onClick={() => setDealsOpen(true)}>Deals</button><button onClick={() => setBuildsOpen(true)}>Builds</button><button onClick={() => openSupport()}>Support</button></nav><div className="header-actions"><button className="icon-button account-button" onClick={() => setAccountOpen(true)} aria-label="Prototype account">●</button><button className="icon-button menu-button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen}>☰</button><button className="cart-button" onClick={() => setCartOpen(true)} aria-label={`Shopping cart with ${cartCount} items`}><span>Bag</span><b>{cartCount}</b></button></div></header>
+    <section className="search-shell" aria-label="Product search"><div className="search-box"><span className="search-glyph" aria-hidden="true" /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search GPUs, processors, memory, storage…" aria-label="Search products" />{query && <span className="search-count" aria-live="polite">{filteredProducts.length} found</span>}<button className="search-shortcut" onClick={() => searchRef.current?.focus()} aria-label="Focus search">/</button></div><button className="compatibility-link" onClick={startGuidedBuild}><span>✓</span> Check compatibility</button></section>
+    <section className="hero" id="top"><div className="hero-copy"><p className="eyebrow"><span /> Pakistan’s enthusiast PC store</p><h1>Built to perform.<br /><em>Made to be yours.</em></h1><p className="hero-intro">Components, custom builds and straight answers—selected for performance, backed by real after-sale support.</p><div className="hero-actions"><button className="button button-primary" onClick={() => scrollTo('shop')}>Shop components <span>→</span></button><button className="button button-secondary" onClick={() => scrollTo('builder')}>Build your PC</button></div><div className="hero-trust"><div><b>24h</b><span>Dispatch target</span></div><div><b>100%</b><span>Genuine products</span></div><div><b>PK</b><span>Nationwide support</span></div></div></div><div className="hero-visual" aria-label="REHBIL LABS gaming setup"><img src="/rehbil-setup.png" alt="A monochrome gaming desk setup featured by REHBIL LABS" /><div className="hero-violet-wash" /><button className="hero-product-card" onClick={() => { setSelectedPreset('1440p'); setBuildsOpen(true); }}><span className="pulse" /><span className="hero-profile"><small>BUILD PROFILE 01</small><b>Darkroom / 1440p</b></span><span className="arrow">↗</span></button><div className="hero-spec"><span>THERMALS</span><b>Optimised airflow</b></div></div></section>
+    <section className="category-section" id="shop"><div className="section-heading"><div><p className="eyebrow"><span /> Browse the lab</p><h2>Find your next upgrade</h2></div><button className="text-link" onClick={() => browseCategory('All')}>View all components <span>→</span></button></div><div className="category-grid">{categories.map((category) => <button key={category.name} className={`category-card ${activeCategory === category.name ? 'active' : ''}`} onClick={() => browseCategory(category.name)} aria-pressed={activeCategory === category.name}><span className="category-code">{category.short}</span><span><b>{category.name}</b><small>{category.note}</small></span><i>↗</i></button>)}</div></section>
+    <section className="products-section" id="catalog"><div className="section-heading product-heading"><div><p className="eyebrow"><span /> Bench-tested selection</p><h2>{query ? `Results for “${query}”` : activeCategory === 'All' ? 'Featured components' : activeCategory}</h2></div><div className="filter-pills" aria-label="Product filter">{(['All', 'Cooling', 'Graphics cards', 'Processors', 'Motherboards', 'Memory', 'Storage'] as const).map((item) => <button key={item} className={activeCategory === item ? 'active' : ''} onClick={() => browseCategory(item)} aria-pressed={activeCategory === item}>{item === 'Graphics cards' ? 'GPUs' : item}</button>)}</div></div>{filteredProducts.length ? <div className="product-grid">{filteredProducts.map((product) => <article className="product-card" key={product.id}><div className={`product-visual ${product.visual}`}><button className="product-open" onClick={() => setProductOpen(product.id)} aria-label={`View details for ${product.name}`} /><span className="product-tag">{product.tag}</span><div className="hardware-shape" aria-hidden="true"><i /><i /><i /></div><button className={`compare-button ${compare.includes(product.id) ? 'selected' : ''}`} onClick={() => toggleCompare(product.id)} aria-pressed={compare.includes(product.id)}>{compare.includes(product.id) ? '✓ Added' : '+ Compare'}</button></div><div className="product-info"><p>{product.brand}</p><h3><button onClick={() => setProductOpen(product.id)}>{product.name}</button></h3><div className="product-meta"><span className={product.stock === 'Low stock' ? 'low-stock' : product.stock === 'Out of stock' ? 'out-stock' : ''}><i />{product.stock}</span><small>{product.warranty} warranty</small></div><div className="product-price"><div><b>{formatPKR(product.price)}</b>{product.oldPrice && <del>{formatPKR(product.oldPrice)}</del>}</div><button onClick={() => addToCart(product.id)} disabled={product.stock === 'Out of stock'} aria-label={`Add ${product.name} to cart`}>+</button></div></div></article>)}</div> : <div className="empty-state"><b>No matching components yet.</b><span>Try a broader search or ask our team to source it.</span><button onClick={() => { setQuery(''); setActiveCategory('All'); }}>Clear filters</button></div>}</section>
+    <section className="builder-section" id="builder"><div className="builder-copy"><p className="eyebrow"><span /> Guided PC builder</p><h2>Your parts.<br />One compatible system.</h2><p>Start with your target resolution and budget. We’ll guide each choice, flag compatibility issues, and keep your total visible.</p><button className="button button-primary" onClick={startGuidedBuild}>Start a guided build <span>→</span></button></div><div className="builder-board" data-testid="builder-board"><div className="builder-top"><div><small>BUILD STATUS</small><b className={compatibilityIssues.length ? 'status-warning' : ''}><span>{compatibilityIssues.length ? '!' : '✓'}</span> {compatibilityIssues.length ? `${compatibilityIssues.length} compatibility issue${compatibilityIssues.length > 1 ? 's' : ''}` : buildProgress === 8 ? 'Compatible build complete' : 'Compatible so far'}</b></div><strong>{formatPKR(buildTotal)}</strong></div>{builderSlots.map((slot, index) => { const selected = productById(builder[slot.key]); const isNext = !selected && builderSlots.find((item) => !builder[item.key])?.key === slot.key; return <div className={`builder-row ${isNext ? 'builder-row-focus' : ''}`} key={slot.key}><span>{String(index + 1).padStart(2, '0')}</span><div><small>{slot.label}</small><b>{selected?.name || `Choose your ${slot.label.toLowerCase()}`}</b></div><em>{selected ? formatPKR(selected.price) : slot.required ? 'Required' : 'Optional'}</em><button onClick={() => setBuilderPicker(slot.key)} aria-label={`${selected ? 'Edit' : 'Choose'} ${slot.label}`}>{selected ? 'Edit' : '+'}</button></div>; })}<div className="builder-progress"><span style={{ width: `${(buildProgress / builderSlots.length) * 100}%` }} /></div><div className="builder-board-foot"><p>{buildProgress} of {builderSlots.length} component decisions completed · Mock power target {estimatedWattage}W</p>{buildProgress > 0 && <button onClick={() => setBuilder({})}>Clear build</button>}</div>{compatibilityIssues.length > 0 && <div className="compatibility-warnings" role="alert"><b>Compatibility check</b>{compatibilityIssues.map((issue) => <span key={issue}>{issue}</span>)}</div>}</div></section>
+    <section className="promise-section" id="support"><div><span>01</span><h3>Verified stock</h3><p>Clear availability and direct confirmation before dispatch.</p></div><div><span>02</span><h3>Real compatibility help</h3><p>Human advice when socket names and spec sheets get messy.</p></div><div><span>03</span><h3>After-sale ownership</h3><p>Your build remains our responsibility after it leaves the lab.</p></div><button onClick={() => openSupport('Quick question')}><small>NEED A QUICK ANSWER?</small><b>Talk to the lab <span>↗</span></b></button></section>
+    <footer><button className="brand footer-brand brand-button" onClick={() => scrollTo('top')}><img src="/rehbil-mark.jpg" alt="" /><span>REHBIL <b>LABS</b></span></button><p>Performance hardware. Honest guidance.<br />Delivered across Pakistan.</p><div><a href="https://www.youtube.com/@REHBIL._LABs" target="_blank" rel="noreferrer">YouTube</a><a href="https://www.tiktok.com/@rehbil_labs" target="_blank" rel="noreferrer">TikTok</a><button onClick={() => openSupport()}>Support</button></div><small>© 2026 REHBIL LABS<br />Prototype catalog · live inventory pending</small></footer>
+    {compare.length > 0 && <div className="compare-dock" role="status"><div><b>{compare.length}/3 selected</b><span>{compare.length < 2 ? 'Select one more product to compare' : 'Ready to compare specifications'}</span></div><button onClick={() => setCompareOpen(true)} disabled={compare.length < 2}>Compare now</button><button className="dock-close" onClick={() => setCompare([])} aria-label="Clear comparison">×</button></div>}
+    {mobileOpen && <Modal label="Navigation" onClose={() => setMobileOpen(false)} panelClass="mobile-panel"><div className="mobile-panel-head"><span>Navigate</span><button onClick={() => setMobileOpen(false)} aria-label="Close navigation">×</button></div><nav aria-label="Mobile navigation"><button onClick={() => scrollTo('shop')}>Shop</button><button onClick={() => scrollTo('builder')}>PC Builder</button><button onClick={() => { setMobileOpen(false); setDealsOpen(true); }}>Deals</button><button onClick={() => { setMobileOpen(false); setBuildsOpen(true); }}>Builds</button><button onClick={() => openSupport()}>Support</button></nav><button className="button button-primary mobile-bag" onClick={() => { setMobileOpen(false); setCartOpen(true); }}>Open bag · {cartCount}</button></Modal>}
+    {activeProduct && <Modal label="Product details" onClose={() => setProductOpen(null)} panelClass="product-panel"><div className={`detail-visual product-visual ${activeProduct.visual}`}><span className="product-tag">{activeProduct.tag}</span><div className="hardware-shape" aria-hidden="true"><i /><i /><i /></div></div><div className="detail-copy"><div className="modal-title"><div><p className="eyebrow"><span /> {activeProduct.brand}</p><h2>{activeProduct.name}</h2></div><button onClick={() => setProductOpen(null)} aria-label="Close product details">×</button></div><div className="detail-price"><strong>{formatPKR(activeProduct.price)}</strong>{activeProduct.oldPrice && <del>{formatPKR(activeProduct.oldPrice)}</del>}</div><dl className="detail-specs"><div><dt>Category</dt><dd>{activeProduct.category}</dd></div><div><dt>Model</dt><dd>{activeProduct.model}</dd></div>{comparisonFields.slice(4, 11).filter(([, getter]) => getter(activeProduct)).map(([label, getter]) => <div key={label}><dt>{label}</dt><dd>{getter(activeProduct)}</dd></div>)}<div><dt>Stock</dt><dd>{activeProduct.stock}</dd></div><div><dt>Warranty</dt><dd>{activeProduct.warranty}</dd></div></dl><div className="detail-actions"><button className="button button-primary" onClick={() => addToCart(activeProduct.id)} disabled={activeProduct.stock === 'Out of stock'}>Add to bag</button><button className="button button-secondary" onClick={() => toggleCompare(activeProduct.id)}>{compare.includes(activeProduct.id) ? 'Remove comparison' : '+ Compare'}</button></div></div></Modal>}
+    {cartOpen && <Modal label="Shopping bag" onClose={() => setCartOpen(false)} panelClass="side-panel cart-panel"><div className="modal-title"><div><p className="eyebrow"><span /> Local prototype</p><h2>Your bag</h2></div><button onClick={() => setCartOpen(false)} aria-label="Close bag">×</button></div>{cartProducts.length ? <><div className="cart-items">{cartProducts.map((product) => <article key={product.id}><div><small>{product.brand}</small><b>{product.name}</b><span>{formatPKR(product.price)} each</span></div><div className="quantity-control" aria-label={`Quantity for ${product.name}`}><button onClick={() => changeQuantity(product.id, -1)} aria-label={`Decrease ${product.name} quantity`}>−</button><b>{cart[product.id]}</b><button onClick={() => changeQuantity(product.id, 1)} aria-label={`Increase ${product.name} quantity`}>+</button></div><strong>{formatPKR(product.price * cart[product.id])}</strong><button className="remove-item" onClick={() => setCart((current) => { const updated = { ...current }; delete updated[product.id]; return updated; })}>Remove</button></article>)}</div><div className="cart-summary"><div><span>Prototype subtotal</span><strong>{formatPKR(cartSubtotal)}</strong></div><p>Shipping, final stock and payment are not calculated in this frontend prototype.</p><button className="button button-primary" onClick={() => { setCartOpen(false); openSupport('Order enquiry'); }}>Proceed to enquiry</button><button className="clear-action" onClick={() => setCart({})}>Clear bag</button></div></> : <div className="empty-state cart-empty"><b>Your bag is empty.</b><span>Add a component to test the prototype cart.</span><button onClick={() => { setCartOpen(false); scrollTo('catalog'); }}>Browse components</button></div>}</Modal>}
+    {compareOpen && <Modal label="Product comparison" onClose={() => setCompareOpen(false)} panelClass="compare-panel"><div className="compare-panel-head"><div><p className="eyebrow"><span /> Side-by-side</p><h2>Component comparison</h2></div><button onClick={() => setCompareOpen(false)} aria-label="Close comparison">×</button></div><div className="compare-table" style={{ '--compare-count': Math.max(2, comparedProducts.length) } as React.CSSProperties}><div className="compare-labels"><b>Specification</b>{visibleComparisonFields.map(([label]) => <span key={label}>{label}</span>)}</div>{comparedProducts.map((product) => <article key={product.id}><button className="compare-remove" onClick={() => setCompare((current) => current.filter((id) => id !== product.id))} aria-label={`Remove ${product.name} from comparison`}>×</button><b>{product.name}</b>{visibleComparisonFields.map(([label, getter]) => <span key={label}>{getter(product) || '—'}</span>)}<button onClick={() => addToCart(product.id)}>Add to bag</button></article>)}</div></Modal>}
+    {pickerSlot && <Modal label={`Choose ${pickerSlot.label}`} onClose={() => setBuilderPicker(null)} panelClass="picker-panel"><div className="modal-title"><div><p className="eyebrow"><span /> PC Builder step {builderSlots.findIndex((slot) => slot.key === pickerSlot.key) + 1}</p><h2>Choose {pickerSlot.label.toLowerCase()}</h2></div><button onClick={() => setBuilderPicker(null)} aria-label="Close component picker">×</button></div><div className="picker-list">{products.filter((product) => product.category === pickerSlot.category).map((product) => <button key={product.id} onClick={() => { setBuilder((current) => ({ ...current, [pickerSlot.key]: product.id })); setBuilderPicker(null); notify(`${product.name} added to your build.`); }}><span><small>{product.brand} · {product.tag}</small><b>{product.name}</b><em>{product.stock} · {product.warranty} warranty</em></span><strong>{formatPKR(product.price)}</strong></button>)}</div>{builder[pickerSlot.key] && <button className="clear-action" onClick={() => { setBuilder((current) => { const updated = { ...current }; delete updated[pickerSlot.key]; return updated; }); setBuilderPicker(null); }}>Remove current selection</button>}</Modal>}
+    {dealsOpen && <Modal label="Prototype deals" onClose={() => setDealsOpen(false)} panelClass="catalog-modal"><div className="modal-title"><div><p className="eyebrow"><span /> Sample promotions</p><h2>Prototype deals</h2><p>These offers are mock data for private interaction testing—not live promotions.</p></div><button onClick={() => setDealsOpen(false)} aria-label="Close deals">×</button></div><div className="deal-list">{products.filter((product) => product.oldPrice).map((product) => <article key={product.id}><span>{Math.round((1 - product.price / (product.oldPrice || product.price)) * 100)}% sample saving</span><small>{product.brand}</small><b>{product.name}</b><div><strong>{formatPKR(product.price)}</strong><del>{formatPKR(product.oldPrice!)}</del></div><button onClick={() => addToCart(product.id)}>Add to bag</button><button onClick={() => { setDealsOpen(false); setProductOpen(product.id); }}>View details</button></article>)}</div></Modal>}
+    {buildsOpen && <Modal label="Custom build profiles" onClose={() => setBuildsOpen(false)} panelClass="catalog-modal"><div className="modal-title"><div><p className="eyebrow"><span /> Tested directions</p><h2>Custom build profiles</h2><p>Sample configurations for exploring the PC Builder—not live quotations.</p></div><button onClick={() => setBuildsOpen(false)} aria-label="Close builds">×</button></div><div className="build-tabs">{buildPresets.map((preset) => <button className={selectedPreset === preset.id ? 'active' : ''} onClick={() => setSelectedPreset(preset.id)} key={preset.id}>{preset.name}</button>)}</div><div className="build-detail"><div><small>PERFORMANCE TARGET</small><h3>{activeBuild.name}</h3><p>{activeBuild.target}</p><strong>{formatPKR(activeBuildProducts.reduce((sum, product) => sum + product.price, 0))}</strong><button className="button button-primary" onClick={() => loadBuild(activeBuild.selections, activeBuild.name)}>Load into PC Builder</button></div><ul>{builderSlots.map((slot) => <li key={slot.key}><span>{slot.label}</span><b>{productById(activeBuild.selections[slot.key])?.name || 'Not selected'}</b></li>)}</ul></div></Modal>}
+    {supportOpen && <Modal label="Prototype support" onClose={() => setSupportOpen(false)} panelClass="support-panel"><div className="modal-title"><div><p className="eyebrow"><span /> Talk to the lab</p><h2>How can we help?</h2></div><button onClick={() => setSupportOpen(false)} aria-label="Close support">×</button></div>{supportSubmitted ? <div className="success-state" role="status"><span>✓</span><h3>Prototype enquiry captured.</h3><p>No message was sent and no contact data left this browser. In production, this step can connect to the approved support workflow.</p><button className="button button-primary" onClick={() => setSupportOpen(false)}>Done</button></div> : <form onSubmit={submitSupport}><label>Name <input name="name" autoComplete="name" /></label><label>Email or phone <input name="contact" autoComplete="email" /></label><label>Query type <select name="type" value={supportType} onChange={(event) => setSupportType(event.target.value)}><option>Build advice</option><option>Compatibility check</option><option>Product question</option><option>Order enquiry</option><option>Quick question</option></select></label><label>Message <textarea name="message" rows={4} placeholder="Tell us about your target, budget or component question…" /></label>{supportError && <p className="form-error" role="alert">{supportError}</p>}<p className="prototype-note">Prototype only: submitting does not send or store this information.</p><button className="button button-primary" type="submit">Submit prototype enquiry</button></form>}</Modal>}
+    {accountOpen && <Modal label="Prototype account" onClose={() => setAccountOpen(false)} panelClass="small-panel"><div className="modal-title"><div><p className="eyebrow"><span /> Account preview</p><h2>Account tools are mocked.</h2></div><button onClick={() => setAccountOpen(false)} aria-label="Close account preview">×</button></div><p>No real authentication is connected in Option 2. A production account area could later hold orders, saved builds and warranty records.</p><button className="button button-primary" onClick={() => setAccountOpen(false)}>Continue browsing</button></Modal>}
+    {toast && <div className="toast" role="status">{toast}</div>}
+  </main>;
 }
+
+function Modal({ label, onClose, panelClass, children }: { label: string; onClose: () => void; panelClass: string; children: React.ReactNode }) { return <div className="compare-modal" role="dialog" aria-modal="true" aria-label={label}><button className="modal-backdrop" onClick={onClose} aria-label={`Close ${label}`} /><section className={panelClass}>{children}</section></div>; }
