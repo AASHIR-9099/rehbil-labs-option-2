@@ -67,7 +67,8 @@ h1 em { color: var(--violet-bright); font-style: normal; font-weight: 610; }
 .hero-trust b { font: 560 16px var(--font-geist-mono); }
 .hero-trust span { color: #867e8b; font-size: 10px; text-transform: uppercase; letter-spacing: .07em; }
 .hero-visual { aspect-ratio: 5 / 4; border-radius: 18px; overflow: hidden; position: relative; background: #201327; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
-.hero-visual > img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; position: absolute; filter: contrast(1.08) brightness(.66) saturate(.72); }
+.hero-visual > picture { position: absolute; inset: 0; display: block; }
+.hero-visual > picture > img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 18%; filter: contrast(1.08) brightness(.66) saturate(.72); }
 .hero-violet-wash { position: absolute; inset: 0; background: linear-gradient(140deg, rgba(13,9,17,.05) 30%, rgba(81,19,111,.5)), linear-gradient(0deg, rgba(13,9,17,.58), transparent 55%); }
 .hero-product-card { position: absolute; left: 22px; right: 22px; bottom: 22px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; min-height: 72px; padding: 14px 16px; background: rgba(13,9,17,.8); border: 1px solid rgba(255,255,255,.19); border-radius: 12px; backdrop-filter: blur(12px); }
 .hero-product-card .pulse { width: 34px; height: 34px; border: 1px solid var(--violet); border-radius: 50%; box-shadow: inset 0 0 0 8px rgba(185,87,244,.13); }
@@ -229,7 +230,7 @@ footer > div button { color: inherit; font-size: inherit; }
   .site-header { grid-template-columns: 1fr auto; }.site-header nav { display: none; }
   .menu-button { display: block; }
   .announcement-center { display: none; }.announcement { grid-template-columns: 1fr auto; }
-  .hero { grid-template-columns: 1fr; }.hero-visual { aspect-ratio: 16 / 9; }.hero-copy { max-width: 760px; }
+  .hero { grid-template-columns: 1fr; }.hero-visual { aspect-ratio: 5 / 4; }.hero-copy { max-width: 760px; }
   .category-grid { grid-template-columns: repeat(3, 1fr); }.product-grid { grid-template-columns: repeat(2, 1fr); }
   .builder-section { grid-template-columns: 1fr; }.promise-section { grid-template-columns: repeat(2, 1fr); }.promise-section > div:nth-child(2) { border-right: 0; }
   footer { grid-template-columns: 1fr 1fr; }
